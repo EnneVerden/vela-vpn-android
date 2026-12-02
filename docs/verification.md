@@ -1,5 +1,15 @@
 # Verification
 
+## 0.2.1 Twin Sails APK
+
+An API 35 native-graphics check loaded the resources from the packaged APK. Its launcher, monochrome layer and 24dp tile glyph matched the verified Twin Sails renders pixel for pixel. The six project JVM tests also passed. Android Build Tools verified ZIP alignment and the v2 signature.
+
+| Artifact | Verified value |
+|---|---|
+| APK | `output/vela-vpn-0.2.1-debug.apk` (version code 3) |
+| APK SHA‑256 | `fc80baa37e5c25354046a11b707a836b10e4f15a07014c23ffb81e85a89186c0` |
+| Signer certificate SHA‑256 | `0479c218f1ff68f4c135f61839711652547ed9a973970541f231f6d9dcca2f85` |
+
 ## 0.2.0 build and settings
 
 The debug build passed all six API 35 Robolectric tests. The settings tests check the green domain action in both themes, the home screen with a saved profile, and exclusion changes from both the saved list and search. They also check icon display for a single search match, removal of an unavailable package, and persistence after reopening Applications.
