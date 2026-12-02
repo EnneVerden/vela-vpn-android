@@ -1,6 +1,6 @@
 # Vela VPN design index
 
-The home screen answers two questions at a glance. A deep ocean panel says whether the local VPN is running. Two rows immediately below it open the global exceptions. A pair of cut sails identifies Vela on the phone and in the shade.
+The home screen answers two questions at a glance. A deep ocean panel says whether the local VPN is running. Two rows immediately below it open the global exceptions. The Twin Sails mark identifies Vela on the phone and in the shade.
 
 ## Research
 
@@ -65,14 +65,9 @@ The active state describes the local VPN service. Idle handshake age alone canno
 
 ## Identity assets
 
-The two forward-leaning sails share a slanted foot and a transparent diagonal channel. Use these original filled polygons in a 24 × 24 viewport. The shorter sail sits to the left.
+Twin Sails forms a V from a short off-white jib on the left and a taller signal-lime mainsail on the right. Their curved inner edges converge at the foot, where a sliver of ocean background keeps the sails distinct.
 
-| Path | VectorDrawable pathData |
-|---|---|
-| Short sail | `M3,16 L11,7 L8,17 Z` |
-| Tall sail | `M10,18 L14,3 L21,20 Z` |
-
-Use both paths as a single **solid white** vector on a transparent 24dp tile canvas. Android owns the tile shape, tint and selected background. For the adaptive icon, use a full-bleed ocean background and place the mark on a 108 × 108 foreground with group scale 2.45 and translation (24.6, 25.8). Paint the short sail panel ink and the tall sail signal. That placement retains the mark inside the central 66dp safe circle through circular and squircle masks. Use identical geometry with one opaque color for the monochrome layer. The same mark can sit beside the wordmark. Omit its accessibility label there. [Adaptive icon guidance](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive) · [Quick Settings tile guidance](https://developer.android.com/develop/ui/views/quicksettings-tiles)
+The launcher, themed icon, notification, Quick Settings tile and in-app wordmark share the two paths in `app/src/main/res/values/twin_sails.xml`. Both adaptive layers center the 24 × 24 artwork in the middle half of the 108dp canvas so the sail tips fit inside the 66dp safe circle. The launcher uses the full-bleed ocean background. Themed and system surfaces tint the white silhouette. [Adaptive icon guidance](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive) · [Quick Settings tile guidance](https://developer.android.com/develop/ui/views/quicksettings-tiles)
 
 ## Accessibility and visual review
 
