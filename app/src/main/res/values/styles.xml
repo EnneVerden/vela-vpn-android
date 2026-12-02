@@ -1,0 +1,7 @@
+<resources><style name="VelaTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:fontFamily">sans</item>
+    <item name="android:colorAccent">@color/panel</item>
+    <item name="android:windowBackground">@color/canvas</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+</style></resources>

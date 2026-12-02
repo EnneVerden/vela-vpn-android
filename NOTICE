@@ -1,0 +1,7 @@
+Vela VPN
+This combined application is distributed under GPL-3.0-or-later.
+The WireGuard endpoint, protocol recognition, routing and IP stacks are provided
+by sing-box, sing-tun, wireguard-go and gVisor. This is an independent Android
+client. Upstream sing-box copyright (C) 2022 nekohasekai; no affiliation implied.
+The exact sources are identified by native/go.mod and verified by native/go.sum.
+The APK includes the license texts for modules linked into the native library.

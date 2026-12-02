@@ -1,0 +1,15 @@
+<resources>
+    <color name="canvas">#122326</color>
+    <color name="surface">#1A3035</color>
+    <color name="ink">#EBF4EE</color>
+    <color name="secondary">#AEC2BD</color>
+    <color name="outline">#81968C</color>
+    <color name="divider">#344B4C</color>
+    <color name="panel">#17393D</color>
+    <color name="error">#FFB4AB</color>
+    <color name="error_surface">#482728</color>
+    <color name="signal">#C9F477</color>
+    <color name="on_signal">#172E25</color>
+    <color name="panel_ink">#F4FAF3</color>
+    <color name="panel_secondary">#C1D4CC</color>
+</resources>
