@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Curved inner edges of the two sails in a 24 × 24 viewport. -->
+    <string name="twin_sails_jib_path" translatable="false">M2,5.5 C9.4,8.5 11.4,12.3 11.4,21.8 Z</string>
+    <string name="twin_sails_mainsail_path" translatable="false">M22,2 C10.4,10.5 12.2,19.5 12,22 Z</string>
+</resources>
