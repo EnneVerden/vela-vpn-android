@@ -1,6 +1,18 @@
 # Verification
 
-## Build and installation
+## 0.2.0 build and settings
+
+The debug build passed all six API 35 Robolectric tests. The settings tests check the green domain action in both themes, the home screen with a saved profile, and exclusion changes from both the saved list and search. They also check icon display for a single search match, removal of an unavailable package, and persistence after reopening Applications.
+
+Build Tools 35.0.0 verified 16 KiB ZIP alignment and the APK v2 signature. The package targets API 35 and contains the ARM64 and x86‑64 engines.
+
+| Artifact | Verified value |
+|---|---|
+| APK | `output/vela-vpn-0.2.0-debug.apk` |
+| APK SHA‑256 | `0dd22fb7e9a54842e3772b4ff978a5102c2c27dcd95719606cd9e8d8cb321053` |
+| Signer certificate SHA‑256 | `f161e7e6fd977af7859c8311ca86462496b82853e5d59dc4c0475a73a4d286da` |
+
+## 0.1.0 build and installation
 
 A fresh-directory Cloud setup and the project wrapper produced a debug APK. The final clean build passed all five JVM tests. Build Tools 35.0.0 verified ZIP alignment and the Android Debug v2 signature. The APK contains ARM64 and x86‑64 libraries and targets API 35. Its size is **19,986,926 bytes (19.1 MiB)**. The ARM64 engine is about 21 MiB uncompressed. The optional protocol implementations in the upstream client are excluded from Vela’s registry. Hardware throughput, sustained memory use and idle battery consumption still require phone measurements.
 
@@ -50,7 +62,7 @@ Run `(cd native && go test -count=1 -tags with_gvisor -v ./...)` after sourcing 
 
 The API 35 Robolectric native-graphics tests render the actual Activity in light and dark at 393 × 852 dp. They cover setup, permission, home, connecting, active, error, both exception editors, invalid input, exact/subdomain persistence and application selection. A separate 200% font-size check verifies that a long domain wraps without ellipsis. The tile test supplies system tile storage and simulated service confirmations, and checks the start/stop intents and pending state. Generated PNGs are under `app/build/reports/screens/`. The design review compared panel hierarchy, state wording, theme contrast, primary action and exception rows with the [design index](design-index.md). [Light and dark renders](design-review.png)
 
-The in-app **Add Quick Settings tile** action opened Android’s placement dialog. Confirming **Add tile** added Vela to the system tile list. On the Android 15 emulator the system shade displayed **Import a profile** on a fresh install. After setup and a process restart it displayed **VPN off**. One tap started the saved VPN from the shade, which progressed through **Connecting…** to **VPN active**. The foreground notification reported the same active state. A second tap stopped the service and returned the tile to **VPN off**. Long-press opened Vela with its saved profile and both exceptions intact. A short screen-off check confirmed that Android was asleep and the VPN remained active. Android reported 51,375 KiB of proportional set size (PSS) with the tile active and 49,991 KiB during this screen-off sample. These single-process samples are from an x86‑64 debug build. Enabling airplane mode while the screen was off changed the notification to **Waiting for a network**. Restoring the virtual mobile network brought it back to **VPN active**.
+In 0.1.0, the in-app **Add Quick Settings tile** action opened Android’s placement dialog. Confirming **Add tile** added Vela to the system tile list. On the Android 15 emulator the system shade displayed **Import a profile** on a fresh install. After setup and a process restart it displayed **VPN off**. One tap started the saved VPN from the shade, which progressed through **Connecting…** to **VPN active**. The foreground notification reported the same active state. A second tap stopped the service and returned the tile to **VPN off**. Long-press opened Vela with its saved profile and both exceptions intact. A short screen-off check confirmed that Android was asleep and the VPN remained active. Android reported 51,375 KiB of proportional set size (PSS) with the tile active and 49,991 KiB during this screen-off sample. These single-process samples are from an x86‑64 debug build. Enabling airplane mode while the screen was off changed the notification to **Waiting for a network**. Restoring the virtual mobile network brought it back to **VPN active**.
 
 ## Repeat the Android lab
 
