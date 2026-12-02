@@ -4,13 +4,13 @@ A native Android client for one WireGuard profile, with independent application 
 
 ## Install and connect
 
-Install the debug-signed APK from `output/` on your phone, or use ADB from the repository root.
+Download the [Vela VPN 0.2.1 debug APK with the Twin Sails icon](output/vela-vpn-0.2.1-debug.apk) to your phone, or use ADB from the repository root.
 
 ```sh
-adb install -r output/vela-vpn-0.2.0-debug.apk
+adb install -r output/vela-vpn-0.2.1-debug.apk
 ```
 
-The packaged 0.2.0 debug APK uses a different signing key from 0.1.0. If you installed the previous packaged APK, keep a copy of your WireGuard profile and record your exclusions before uninstalling it. Uninstalling removes the saved profile and exclusions.
+The packaged 0.2.1 APK uses a different debug signing key from the packaged 0.2.0 and 0.1.0 APKs. If you installed either of those builds, save your WireGuard profile file and record your exclusions before uninstalling Vela. Android clears Vela’s saved profile and rules on uninstall. The earlier Twin Sails preview uses the same key as 0.2.1 and supports an in-place update.
 
 Open Vela, choose **Import .conf file**, and select your profile in Android’s picker. Tap **Allow VPN** and confirm the system dialog. To add the Vela VPN tile, open the Quick Settings shade, tap **Edit**, and add **Vela VPN**. Tap the tile to connect or disconnect. Long-press opens Vela. The status describes the local VPN interface. It does not measure VPS reachability.
 
