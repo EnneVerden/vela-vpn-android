@@ -36,7 +36,7 @@ sdkmanager --version
 | SDK platform / build tools | Android 35 revision 2 / 35.0.0 |
 | NDK / Go | 28.2.13676358 (r28c) / 1.26.11 linux-amd64 |
 | Platform tools | 37.0.3 in this build. sdkmanager supplies its current revision for ADB |
-| Debug package | `dev.vela.vpn`, version 0.1.0 (1), min API 29, target API 35 |
+| Debug package | `dev.vela.vpn`, version 0.2.0 (2), min API 29, target API 35 |
 
 The script verifies the JDK, Go, SDK command-line archive and checked-in wrapper JAR with pinned SHA‑256 values. The wrapper verifies its own distribution. sdkmanager verifies SDK package archives. Go checks the pinned module versions and checksums. A new Gradle user directory generates a new debug signing key. An APK signed by a different debug key requires uninstalling the old app before installation, which removes its saved profile and rules.
 

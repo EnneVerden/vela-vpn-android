@@ -2,21 +2,23 @@ package dev.vela.vpn
 
 import android.Manifest
 import android.app.Activity
-import android.app.StatusBarManager
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.Icon
 import android.graphics.drawable.RippleDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.LruCache
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -36,9 +38,6 @@ class MainActivity : Activity() {
     private var consentDenied = false
     private val worker = Executors.newSingleThreadExecutor()
     private val refresh: () -> Unit = { if (screen == "home") render() }
-    private var appEntries: List<Pair<String, String>>? = null
-    private var appLoading = false
-    private var appLoadFailed = false
     private var draftDomain = ""
     private var draftSubdomains = false
     private var search = ""
@@ -78,7 +77,7 @@ class MainActivity : Activity() {
     }
     private fun go(next: String) {
         screen = next; message = ""; error = false
-        if (next == "apps") { search = ""; appEntries = null; appLoadFailed = false }
+        if (next == "apps") search = ""
         render()
     }
     private fun shape(color: Int, radius: Int) = GradientDrawable().apply {
@@ -221,7 +220,6 @@ class MainActivity : Activity() {
         exception("Applications", store.apps.size, R.drawable.grid, "apps")
         group.addView(View(this).apply { setBackgroundColor(getColor(R.color.divider)) }, -1, dp(1))
         exception("Domains", store.domains.size, R.drawable.globe, "domains")
-        if (has && Build.VERSION.SDK_INT >= 33) { page.gap(16); page.addView(button("Add Quick Settings tile") { addTile() }) }
         if (has && !state.engaged) { page.gap(8); page.addView(button("Replace profile") { pick() }.apply { isEnabled = !busy }) }
     }
     private fun pick() {
@@ -273,18 +271,6 @@ class MainActivity : Activity() {
             runOnUiThread { if (!isDestroyed) { busy = false; message = result; error = failed; render() } }
         }
     }
-    @android.annotation.TargetApi(33)
-    private fun addTile() {
-        getSystemService(StatusBarManager::class.java).requestAddTileService(ComponentName(this, VelaTile::class.java),
-            "Vela VPN", Icon.createWithResource(this, R.drawable.sails), mainExecutor) {
-            message = when (it) {
-                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Tile added."
-                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "The tile is already available."
-                StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> "Tile placement canceled."
-                else -> "Open Quick Settings and add Vela VPN from Edit."
-            }; error = false; render()
-        }
-    }
     private fun domains() {
         editorTitle("Excluded domains", "Recognized connections to these names go direct in every app. Changes apply on the next connection.")
         val input = field("ozon.by").apply { id = View.generateViewId(); setText(draftDomain); watch { draftDomain = it } }
@@ -292,7 +278,7 @@ class MainActivity : Activity() {
         val subs = CheckBox(this).apply { text = "Include subdomains"; textSize = 16f; minHeight = dp(48)
             isChecked = draftSubdomains; setOnCheckedChangeListener { _, checked -> draftSubdomains = checked } }
         page.addView(subs)
-        page.addView(button("Add domain") {
+        page.addView(button("Add domain", primary = true) {
             val name = Rule.normalize(input.text.toString())
             if (name == null || store.domains.any { it.name == name }) {
                 input.error = if (name == null) "Enter a domain such as ozon.by." else "This domain is already listed."
@@ -318,55 +304,133 @@ class MainActivity : Activity() {
         page.gap(12)
         page.addView(notice("Encrypted DNS, hidden server names and IP-only connections can conceal a domain. Unidentified connections use the tunnel unless the app is excluded."))
     }
+    private sealed interface AppRow
+    private data class AppEntry(val name: String, val pkg: String) : AppRow {
+        fun matches(query: String) = name.contains(query, ignoreCase = true) || pkg.contains(query, ignoreCase = true)
+    }
+    private data class AppCaption(val title: String, val heading: Boolean = false) : AppRow
+    private val appOrder = compareBy<AppEntry, String>(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.pkg }
+
     private fun applications() {
         editorTitle("Excluded applications", "All traffic from a checked app goes direct on the next connection. Android’s “Block connections without VPN” can block that access.")
-        val filter = field("Search applications").apply { contentDescription = "Search applications"; setText(search) }
+        val filter = field("Search applications").apply {
+            contentDescription = "Search applications"
+            compoundDrawablePadding = dp(12)
+            setText(search)
+        }
         page.addView(filter); page.gap(12)
-        val entries = appEntries
-        if (entries == null) {
-            if (appLoadFailed) page.addView(button("Retry loading applications") { appLoadFailed = false; render() })
-            else page.addView(notice("Loading applications…"))
-            if (!appLoading && !appLoadFailed) {
-                appLoading = true
-                worker.execute {
-                    val loaded = runCatching {
-                        packageManager.getInstalledApplications(0).filter { it.packageName != packageName &&
-                            packageManager.checkPermission(Manifest.permission.INTERNET, it.packageName) == PackageManager.PERMISSION_GRANTED }
-                            .map { it.loadLabel(packageManager).toString() to it.packageName }
-                            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { entry: Pair<String, String> -> entry.first }.thenBy { it.second })
+        val loading = notice("Loading applications…")
+        page.addView(loading)
+        var adapter: ApplicationsAdapter? = null
+        filter.watch { search = it; adapter?.refresh() }
+
+        val currentPage = page
+        worker.execute {
+            val installed = runCatching {
+                packageManager.getInstalledApplications(0).filter { it.packageName != packageName &&
+                    packageManager.checkPermission(Manifest.permission.INTERNET, it.packageName) == PackageManager.PERMISSION_GRANTED }
+                    .map { AppEntry(it.loadLabel(packageManager).toString(), it.packageName) }.sortedWith(appOrder)
+            }
+            runOnUiThread {
+                if (isDestroyed || page !== currentPage) return@runOnUiThread
+                page.removeView(loading)
+                if (installed.isFailure) page.addView(button("Retry loading applications") { render() })
+                adapter = ApplicationsAdapter(installed.getOrDefault(emptyList()), filter)
+                val list = ListView(this).apply { dividerHeight = 0; setBackgroundColor(getColor(R.color.surface)) }
+                list.adapter = adapter
+                page.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+            }
+        }
+    }
+
+    private inner class ApplicationsAdapter(
+        private val installed: List<AppEntry>,
+        private val filter: EditText
+    ) : BaseAdapter() {
+        private val byPackage = installed.associateBy { it.pkg }
+        private val icons = LruCache<String, Bitmap>(64)
+        private var selected = store.apps
+        private var rows = emptyList<AppRow>()
+        init { refresh() }
+
+        fun refresh() {
+            val saved = selected.map { byPackage[it] ?: AppEntry(it, it) }.sortedWith(appOrder)
+            val query = search.trim()
+            val browsing = query.isEmpty()
+            val others = installed.filter { it.pkg !in selected && it.matches(query) }
+            val (firstGroup, secondGroup) = if (browsing) saved to others else {
+                val (matchingSaved, remainingSaved) = saved.partition { it.matches(query) }
+                (matchingSaved + others).sortedWith(appOrder) to remainingSaved
+            }
+            rows = buildList {
+                add(AppCaption(if (browsing) "Currently excluded" else "Search results", heading = true))
+                if (firstGroup.isEmpty()) {
+                    add(AppCaption(if (browsing) "No excluded applications" else "No matching applications"))
+                } else addAll(firstGroup)
+                if (secondGroup.isNotEmpty()) {
+                    add(AppCaption(if (browsing) "Other applications" else "Other excluded applications", heading = true))
+                    addAll(secondGroup)
+                }
+            }
+            bindIcon(filter, if (browsing) null else firstGroup.singleOrNull()?.pkg)
+            notifyDataSetChanged()
+        }
+
+        override fun getCount() = rows.size
+        override fun getItem(i: Int) = rows[i]
+        override fun getItemId(i: Int) = i.toLong()
+        override fun getViewTypeCount() = 2
+        override fun getItemViewType(i: Int) = if (rows[i] is AppEntry) 1 else 0
+        override fun areAllItemsEnabled() = false
+        override fun isEnabled(position: Int) = rows[position] is AppEntry
+
+        override fun getView(i: Int, convert: View?, parent: ViewGroup): View = when (val item = getItem(i)) {
+            is AppCaption -> (if (item.heading) sectionTitle(item.title) else notice(item.title)).apply { pad(12, 8) }
+            is AppEntry -> {
+                val box = convert as? CheckBox ?: CheckBox(this@MainActivity).apply {
+                    textSize = 15f; setTextColor(ink); pad(12, 8); minHeight = dp(64); compoundDrawablePadding = dp(12)
+                }
+                box.text = if (item.name == item.pkg) item.pkg else "${item.name}\n${item.pkg}"
+                box.isChecked = item.pkg in selected
+                box.setOnClickListener {
+                    selected = if (box.isChecked) selected + item.pkg else selected - item.pkg
+                    store.apps = selected
+                    refresh()
+                }
+                bindIcon(box, item.pkg)
+                box
+            }
+        }
+
+        private fun bindIcon(view: TextView, pkg: String?) {
+            if (view.tag == pkg) return
+            view.tag = pkg
+            if (pkg == null) {
+                view.setCompoundDrawablesRelative(null, null, null, null)
+                return
+            }
+            val size = dp(32)
+            fun show(icon: Drawable) {
+                icon.setBounds(0, 0, size, size)
+                if (view === filter) view.setCompoundDrawablesRelative(icon, null, null, null)
+                else view.setCompoundDrawablesRelative(null, null, icon, null)
+            }
+            icons.get(pkg)?.let { show(BitmapDrawable(resources, it)); return }
+            show(packageManager.defaultActivityIcon)
+            if (pkg !in byPackage) return
+            worker.execute {
+                val bitmap = icons.get(pkg) ?: runCatching {
+                    val icon = packageManager.getApplicationIcon(pkg)
+                    Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+                        icon.setBounds(0, 0, size, size)
+                        icon.draw(Canvas(it))
+                        icons.put(pkg, it)
                     }
-                    runOnUiThread { if (!isDestroyed) {
-                        appLoading = false; appEntries = loaded.getOrNull(); appLoadFailed = loaded.isFailure
-                        if (screen == "apps") render()
-                    } }
-                }
-            }
-            filter.watch { search = it }; return
-        }
-        val empty = notice("No matching applications")
-        page.addView(empty)
-        val list = ListView(this).apply { dividerHeight = 0; setBackgroundColor(getColor(R.color.surface)) }
-        page.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
-        var visible: List<Pair<String, String>> = entries
-        val adapter = object : BaseAdapter() {
-            override fun getCount() = visible.size
-            override fun getItem(i: Int) = visible[i]
-            override fun getItemId(i: Int) = i.toLong()
-            override fun getView(i: Int, convert: View?, parent: ViewGroup): View {
-                val (name, pkg) = getItem(i)
-                return CheckBox(this@MainActivity).apply {
-                    text = "$name\n$pkg"; textSize = 15f; setTextColor(ink); pad(12, 8); minHeight = dp(64)
-                    isChecked = pkg in store.apps
-                    setOnCheckedChangeListener { _, selected -> store.apps = if (selected) store.apps + pkg else store.apps - pkg }
+                }.getOrNull()
+                runOnUiThread {
+                    if (!isDestroyed && view.tag == pkg && bitmap != null) show(BitmapDrawable(resources, bitmap))
                 }
             }
         }
-        fun apply(query: String) {
-            search = query
-            visible = entries.filter { it.first.contains(query, true) || it.second.contains(query, true) }
-            adapter.notifyDataSetChanged()
-            empty.visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
-        }
-        list.adapter = adapter; apply(search); filter.watch { apply(it) }
     }
 }
